@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #17132b;
+  --color-paper: #faf7f0;
+  --color-brand: #e4472f;
+  --color-brand-dark: #bd3420;
+  --font-display: "Fraunces", Georgia, serif;
+}
+
+body { @apply bg-paper text-ink antialiased; }
+
+/* Declared as a utility so the button variants below can @apply it. */
+@utility btn {
+  @apply inline-flex items-center justify-center rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40;
+}
+
+@layer components {
+  .btn-primary { @apply btn bg-brand text-white enabled:hover:bg-brand-dark; }
+  .btn-ghost { @apply btn border border-ink/20 bg-white enabled:hover:border-ink; }
+  .input { @apply w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20; }
+  .label { @apply flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-ink/60; }
+  .card { @apply rounded-3xl border border-ink/10 bg-white shadow-sm; }
+}
