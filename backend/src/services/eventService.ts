@@ -1,0 +1,86 @@
+import type { Db } from '../db';
+import { AppError } from '../errors';
+import type { EventInput, EventUpdate } from '../schemas';
+
+export interface Event extends EventInput { id: number }
+
+export interface EventRow {
+  id: number;
+  code: string;
+  name: string;
+  venue: string;
+  category: EventInput['category'];
+  starts_at: string;
+  price_paise: number;
+  seats_available: number;
+}
+
+const toEvent = (row: EventRow): Event => ({
+  id: row.id,
+  code: row.code,
+  name: row.name,
+  venue: row.venue,
+  category: row.category,
+  startsAt: row.starts_at,
+  price: row.price_paise / 100,
+  seatsAvailable: row.seats_available,
+});
+
+export function findLiveEvent(db: Db, id: number): EventRow {
+  const row = db.prepare('SELECT * FROM events WHERE id = ? AND deleted_at IS NULL').get(id) as
+    EventRow | undefined;
+  if (!row) throw new AppError(404, 'Event not found');
+  return row;
+}
+
+export const getEvent = (db: Db, id: number): Event => toEvent(findLiveEvent(db, id));
+
+export function listUpcomingEvents(db: Db, now: Date): Event[] {
+  const rows = db
+    .prepare('SELECT * FROM events WHERE deleted_at IS NULL AND starts_at > ? ORDER BY starts_at')
+    .all(now.toISOString()) as EventRow[];
+  return rows.map(toEvent);
+}
+
+function assertCodeIsFree(db: Db, code: string, ownId = 0): void {
+  const clash = db
+    .prepare('SELECT 1 FROM events WHERE code = ? AND id <> ? AND deleted_at IS NULL')
+    .get(code, ownId);
+  if (clash) throw new AppError(409, `An event with event code ${code} already exists`);
+}
+
+function assertInFuture(startsAt: string, now: Date): void {
+  if (startsAt <= now.toISOString()) throw new AppError(400, 'Event date and time must be in the future');
+}
+
+const toParams = (input: EventInput) => ({ ...input, pricePaise: Math.round(input.price * 100) });
+
+export function createEvent(db: Db, input: EventInput, now: Date): Event {
+  assertInFuture(input.startsAt, now);
+  assertCodeIsFree(db, input.code);
+  const { lastInsertRowid } = db
+    .prepare(
+      `INSERT INTO events (code, name, venue, category, starts_at, price_paise, seats_available)
+       VALUES (@code, @name, @venue, @category, @startsAt, @pricePaise, @seatsAvailable)`,
+    )
+    .run(toParams(input));
+  return getEvent(db, Number(lastInsertRowid));
+}
+
+export function updateEvent(db: Db, id: number, input: EventUpdate, now: Date): Event {
+  const existing = findLiveEvent(db, id);
+  // A past event may still be corrected, but its date cannot be newly set to the past.
+  if (input.startsAt !== existing.starts_at) assertInFuture(input.startsAt, now);
+  assertCodeIsFree(db, input.code, id);
+  db.prepare(
+    `UPDATE events SET code = @code, name = @name, venue = @venue, category = @category,
+       starts_at = @startsAt, price_paise = @pricePaise, seats_available = @seatsAvailable
+     WHERE id = @id`,
+  ).run({ ...toParams({ ...input, seatsAvailable: input.seatsAvailable ?? existing.seats_available }), id });
+  return getEvent(db, id);
+}
+
+export function deleteEvent(db: Db, id: number, now: Date): void {
+  findLiveEvent(db, id);
+  db.prepare('UPDATE events SET deleted_at = ? WHERE id = ?').run(now.toISOString(), id);
+}

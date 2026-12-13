@@ -33,3 +33,7 @@ export function verifyCredentials(db: Db, email: string, password: string): User
 export function issueToken(user: User, secret: string): string {
   return jwt.sign({ sub: String(user.id) }, secret, { expiresIn: '12h' });
 }
+
+export function findUser(db: Db, id: number): User | undefined {
+  return db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(id) as User | undefined;
+}

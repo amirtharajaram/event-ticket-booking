@@ -10,6 +10,23 @@ const SCHEMA = `
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL CHECK (role IN ('user', 'admin'))
   );
+
+  -- Money is stored as integer paise so totals never suffer rounding errors.
+  -- Dates are UTC ISO-8601 strings, which sort and compare correctly as text.
+  CREATE TABLE IF NOT EXISTS events (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    code            TEXT NOT NULL COLLATE NOCASE,
+    name            TEXT NOT NULL,
+    venue           TEXT NOT NULL,
+    category        TEXT NOT NULL,
+    starts_at       TEXT NOT NULL,
+    price_paise     INTEGER NOT NULL CHECK (price_paise >= 0),
+    seats_available INTEGER NOT NULL CHECK (seats_available >= 0),
+    deleted_at      TEXT
+  );
+
+  -- Deleted events stay for booking history, so uniqueness covers live ones only.
+  CREATE UNIQUE INDEX IF NOT EXISTS events_live_code ON events (code) WHERE deleted_at IS NULL;
 `;
 
 /** Opens (or creates) the SQLite database and makes sure the schema exists. */

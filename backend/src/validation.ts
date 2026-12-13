@@ -12,3 +12,9 @@ export function parse<T extends z.ZodTypeAny>(schema: T, input: unknown): z.infe
   }
   return result.data;
 }
+
+/** Route ids must be positive integers; anything else cannot exist. */
+export function parseId(raw: string): number {
+  if (!/^[1-9]\d*$/.test(raw)) throw new AppError(404, 'Not found');
+  return Number(raw);
+}
