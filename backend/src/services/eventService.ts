@@ -62,6 +62,8 @@ export function searchEvents(db: Db, filters: SearchFilters, now: Date): Event[]
   return rows.map(toEvent);
 }
 
+export const listUpcomingEvents = (db: Db, now: Date): Event[] => searchEvents(db, {}, now);
+
 function assertCodeIsFree(db: Db, code: string, ownId = 0): void {
   const clash = db
     .prepare('SELECT 1 FROM events WHERE code = ? AND id <> ? AND deleted_at IS NULL')

@@ -3,7 +3,7 @@ import type { AppDeps } from '../app';
 import { currentUser, requireAdmin, requireAuth } from '../middleware/auth';
 import { addSeatsSchema, bookSchema, eventSchema, eventUpdateSchema, searchSchema } from '../schemas';
 import { bookTickets } from '../services/bookingService';
-import { addSeats, createEvent, deleteEvent, searchEvents, updateEvent } from '../services/eventService';
+import { addSeats, createEvent, deleteEvent, listUpcomingEvents, searchEvents, updateEvent } from '../services/eventService';
 import { parse, parseId } from '../validation';
 
 export function eventRoutes(deps: AppDeps): Router {
@@ -12,7 +12,7 @@ export function eventRoutes(deps: AppDeps): Router {
   router.use(requireAuth(deps));
 
   router.get('/', (_req, res) => {
-    res.json(searchEvents(db, {}, clock()));
+    res.json(listUpcomingEvents(db, clock()));
   });
 
   router.get('/search', (req, res) => {
