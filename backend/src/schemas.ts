@@ -32,3 +32,21 @@ export const eventUpdateSchema = eventSchema.partial({ seatsAvailable: true });
 
 export type EventInput = z.infer<typeof eventSchema>;
 export type EventUpdate = z.infer<typeof eventUpdateSchema>;
+
+const optionalPrice = z.coerce.number().min(0).optional();
+
+export const searchSchema = z
+  .object({
+    name: z.string().trim().optional(),
+    venue: z.string().trim().optional(),
+    category: z.enum(CATEGORIES).optional(),
+    from: instant.optional(),
+    to: instant.optional(),
+    minPrice: optionalPrice,
+    maxPrice: optionalPrice,
+  })
+  .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice,
+    'minPrice cannot exceed maxPrice')
+  .refine((q) => !q.from || !q.to || q.from <= q.to, '"from" cannot be after "to"');
+
+export type SearchFilters = z.infer<typeof searchSchema>;

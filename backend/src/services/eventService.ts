@@ -1,6 +1,6 @@
 import type { Db } from '../db';
 import { AppError } from '../errors';
-import type { EventInput, EventUpdate } from '../schemas';
+import type { EventInput, EventUpdate, SearchFilters } from '../schemas';
 
 export interface Event extends EventInput { id: number }
 
@@ -35,10 +35,30 @@ export function findLiveEvent(db: Db, id: number): EventRow {
 
 export const getEvent = (db: Db, id: number): Event => toEvent(findLiveEvent(db, id));
 
-export function listUpcomingEvents(db: Db, now: Date): Event[] {
+/** Makes user text match literally inside a LIKE pattern. */
+const contains = (value: string) => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+
+/** Upcoming events matching every supplied filter, soonest first. */
+export function searchEvents(db: Db, filters: SearchFilters, now: Date): Event[] {
+  const clauses = ['deleted_at IS NULL', 'starts_at > ?'];
+  const params: unknown[] = [now.toISOString()];
+  const where = (clause: string, value: unknown) => {
+    if (value === undefined || value === '') return;
+    clauses.push(clause);
+    params.push(value);
+  };
+
+  where("name LIKE ? ESCAPE '\\'", filters.name && contains(filters.name));
+  where("venue LIKE ? ESCAPE '\\'", filters.venue && contains(filters.venue));
+  where('category = ?', filters.category);
+  where('starts_at >= ?', filters.from);
+  where('starts_at <= ?', filters.to);
+  where('price_paise >= ?', filters.minPrice === undefined ? undefined : filters.minPrice * 100);
+  where('price_paise <= ?', filters.maxPrice === undefined ? undefined : filters.maxPrice * 100);
+
   const rows = db
-    .prepare('SELECT * FROM events WHERE deleted_at IS NULL AND starts_at > ? ORDER BY starts_at')
-    .all(now.toISOString()) as EventRow[];
+    .prepare(`SELECT * FROM events WHERE ${clauses.join(' AND ')} ORDER BY starts_at`)
+    .all(...params) as EventRow[];
   return rows.map(toEvent);
 }
 

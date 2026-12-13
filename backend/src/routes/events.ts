@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import type { AppDeps } from '../app';
 import { requireAdmin, requireAuth } from '../middleware/auth';
-import { eventSchema, eventUpdateSchema } from '../schemas';
-import { createEvent, deleteEvent, listUpcomingEvents, updateEvent } from '../services/eventService';
+import { eventSchema, eventUpdateSchema, searchSchema } from '../schemas';
+import { createEvent, deleteEvent, searchEvents, updateEvent } from '../services/eventService';
 import { parse, parseId } from '../validation';
 
 export function eventRoutes(deps: AppDeps): Router {
@@ -11,7 +11,13 @@ export function eventRoutes(deps: AppDeps): Router {
   router.use(requireAuth(deps));
 
   router.get('/', (_req, res) => {
-    res.json(listUpcomingEvents(db, clock()));
+    res.json(searchEvents(db, {}, clock()));
+  });
+
+  router.get('/search', (req, res) => {
+    // Empty form fields arrive as "", which means "no filter".
+    const query = Object.fromEntries(Object.entries(req.query).filter(([, value]) => value !== ''));
+    res.json(searchEvents(db, parse(searchSchema, query), clock()));
   });
 
   router.post('/', requireAdmin, (req, res) => {
