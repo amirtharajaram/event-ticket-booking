@@ -5,7 +5,7 @@
   --color-paper: #faf7f0;
   --color-brand: #e4472f;
   --color-brand-dark: #bd3420;
-  --font-display: "Fraunces", Georgia, serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
 }
 
 body { @apply bg-paper text-ink antialiased; }
