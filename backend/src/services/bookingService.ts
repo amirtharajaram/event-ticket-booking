@@ -68,3 +68,29 @@ export function bookTickets(db: Db, userId: number, eventId: number, tickets: nu
   // "immediate" takes the write lock before reading, which also protects multiple processes.
   return getBooking(db, book.immediate());
 }
+
+export function listBookings(db: Db, userId: number): Booking[] {
+  const rows = db
+    .prepare(`${SELECT_BOOKING} WHERE b.user_id = ? ORDER BY b.booked_at DESC, b.id DESC`)
+    .all(userId) as BookingRow[];
+  return rows.map(toBooking);
+}
+
+/** Cancels a booking and returns its seats, as one atomic step. */
+export function cancelBooking(db: Db, userId: number, bookingId: number, now: Date): Booking {
+  const cancel = db.transaction(() => {
+    const row = db.prepare(`${SELECT_BOOKING} WHERE b.id = ?`).get(bookingId) as
+      (BookingRow & { user_id: number }) | undefined;
+    if (!row) throw new AppError(404, 'Booking not found');
+    if (row.user_id !== userId) throw new AppError(403, 'You can only cancel your own bookings');
+    if (row.status === 'cancelled') throw new AppError(409, 'This booking is already cancelled');
+    if (row.starts_at <= now.toISOString()) {
+      throw new AppError(409, 'Bookings cannot be cancelled after the event has started');
+    }
+    db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(bookingId);
+    db.prepare('UPDATE events SET seats_available = seats_available + ? WHERE id = ?')
+      .run(row.tickets, row.event_id);
+  });
+  cancel.immediate();
+  return getBooking(db, bookingId);
+}

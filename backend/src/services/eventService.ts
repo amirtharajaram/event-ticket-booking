@@ -100,9 +100,18 @@ export function updateEvent(db: Db, id: number, input: EventUpdate, now: Date): 
   return getEvent(db, id);
 }
 
+/**
+ * Soft-deletes an event so booking history survives. If it has not started,
+ * nobody can attend any more, so its confirmed bookings are cancelled.
+ */
 export function deleteEvent(db: Db, id: number, now: Date): void {
-  findLiveEvent(db, id);
-  db.prepare('UPDATE events SET deleted_at = ? WHERE id = ?').run(now.toISOString(), id);
+  db.transaction(() => {
+    const event = findLiveEvent(db, id);
+    if (event.starts_at > now.toISOString()) {
+      db.prepare("UPDATE bookings SET status = 'cancelled' WHERE event_id = ?").run(id);
+    }
+    db.prepare('UPDATE events SET deleted_at = ? WHERE id = ?').run(now.toISOString(), id);
+  }).immediate();
 }
 
 export function addSeats(db: Db, id: number, seats: number): Event {
