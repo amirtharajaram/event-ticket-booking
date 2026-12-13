@@ -52,7 +52,7 @@ export const searchSchema = z
 export type SearchFilters = z.infer<typeof searchSchema>;
 
 const count = z
-  .number({ required_error: 'is required', invalid_type_error: 'must be a number' })
+  .number({ error: 'must be a number' })
   .int('must be a whole number')
   .min(1, 'must be at least 1')
   .max(1_000_000);
