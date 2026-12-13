@@ -50,3 +50,12 @@ export const searchSchema = z
   .refine((q) => !q.from || !q.to || q.from <= q.to, '"from" cannot be after "to"');
 
 export type SearchFilters = z.infer<typeof searchSchema>;
+
+const count = z
+  .number({ required_error: 'is required', invalid_type_error: 'must be a number' })
+  .int('must be a whole number')
+  .min(1, 'must be at least 1')
+  .max(1_000_000);
+
+export const bookSchema = z.object({ tickets: count });
+export const addSeatsSchema = z.object({ seats: count });

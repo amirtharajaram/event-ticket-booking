@@ -27,6 +27,17 @@ const SCHEMA = `
 
   -- Deleted events stay for booking history, so uniqueness covers live ones only.
   CREATE UNIQUE INDEX IF NOT EXISTS events_live_code ON events (code) WHERE deleted_at IS NULL;
+
+  CREATE TABLE IF NOT EXISTS bookings (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id          INTEGER NOT NULL REFERENCES users (id),
+    event_id         INTEGER NOT NULL REFERENCES events (id),
+    tickets          INTEGER NOT NULL CHECK (tickets >= 1),
+    unit_price_paise INTEGER NOT NULL,
+    total_paise      INTEGER NOT NULL,
+    booked_at        TEXT NOT NULL,
+    status           TEXT NOT NULL CHECK (status IN ('confirmed', 'cancelled'))
+  );
 `;
 
 /** Opens (or creates) the SQLite database and makes sure the schema exists. */

@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import type { AppDeps } from '../app';
-import { requireAdmin, requireAuth } from '../middleware/auth';
-import { eventSchema, eventUpdateSchema, searchSchema } from '../schemas';
-import { createEvent, deleteEvent, searchEvents, updateEvent } from '../services/eventService';
+import { currentUser, requireAdmin, requireAuth } from '../middleware/auth';
+import { addSeatsSchema, bookSchema, eventSchema, eventUpdateSchema, searchSchema } from '../schemas';
+import { bookTickets } from '../services/bookingService';
+import { addSeats, createEvent, deleteEvent, searchEvents, updateEvent } from '../services/eventService';
 import { parse, parseId } from '../validation';
 
 export function eventRoutes(deps: AppDeps): Router {
@@ -32,6 +33,17 @@ export function eventRoutes(deps: AppDeps): Router {
   router.delete('/:id', requireAdmin, (req, res) => {
     deleteEvent(db, parseId(req.params.id), clock());
     res.status(204).end();
+  });
+
+  router.post('/:id/book', (req, res) => {
+    const id = parseId(req.params.id);
+    const { tickets } = parse(bookSchema, req.body);
+    res.status(201).json(bookTickets(db, currentUser(res).id, id, tickets, clock()));
+  });
+
+  router.post('/:id/add-seats', requireAdmin, (req, res) => {
+    const id = parseId(req.params.id);
+    res.json(addSeats(db, id, parse(addSeatsSchema, req.body).seats));
   });
 
   return router;

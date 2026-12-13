@@ -104,3 +104,9 @@ export function deleteEvent(db: Db, id: number, now: Date): void {
   findLiveEvent(db, id);
   db.prepare('UPDATE events SET deleted_at = ? WHERE id = ?').run(now.toISOString(), id);
 }
+
+export function addSeats(db: Db, id: number, seats: number): Event {
+  findLiveEvent(db, id);
+  db.prepare('UPDATE events SET seats_available = seats_available + ? WHERE id = ?').run(seats, id);
+  return getEvent(db, id);
+}
